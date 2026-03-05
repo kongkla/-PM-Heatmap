@@ -14,10 +14,11 @@
             </div>
     </div>
     
-
-    <div class="welcome-content">
-        <img src="c:\Users\ฟ\Downloads\65100335_0_20151022-122525.png" alt="School Logo" class="school-logo-img">
-        
+   <div class="weather-icon-box">
+    <div class="sun-glow"></div>
+    <i id="main-icon" class="fas fa-cloud-sun-rain"></i>
+    <div class="temp-display"><span id="big-temp"></span>
+</div>
         <h1>Phuttha Smart Air Station</h1>
         <p class="sub-title">นวัตกรรมเพื่อสุขภาพของชาวพุทธชินราชพิทยา</p>
         
@@ -73,11 +74,46 @@
     text-shadow: 0 0 10px rgba(0, 212, 255, 0.8);
 }
         /* สไตล์โลโก้โรงเรียน */
-.school-logo-img {
-    width: 150px; /* **แก้ตรงนี้ครับ: ปรับจากค่าเดิมให้เหลือ 120px หรือตามที่คุณชอบ** */
-    height: auto; /* ให้ความสูงปรับตามความกว้างอัตโนมัติ */
+.weather-icon-box {
+    position: relative;
+    width: 400px;
+    height: 300px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     margin-bottom: 20px;
-    filter: drop-shadow(0 0 15px rgba(0, 212, 255, 0.3)); /* เงาสีฟ้าสวยๆ */
+}
+
+.sun-glow {
+    position: absolute;
+    width: 120px;
+    height: 120px;
+    background: radial-gradient(circle, rgba(0, 212, 255, 0.4) 0%, transparent 70%);
+    border-radius: 50%;
+    filter: blur(15px);
+    animation: pulse 3s infinite;
+}
+
+#main-icon {
+    font-size: 5rem;
+    color: #fff;
+    z-index: 2;
+    text-shadow: 0 0 20px rgba(0, 212, 255, 0.5);
+}
+
+.temp-display {
+    font-size: 2.5rem;
+    font-weight: bold;
+    color: var(--blue);
+    margin-top: 10px;
+    z-index: 2;
+}
+
+@keyframes pulse {
+    0% { transform: scale(1); opacity: 0.5; }
+    50% { transform: scale(1.3); opacity: 0.8; }
+    100% { transform: scale(1); opacity: 0.5; }
 }
     :root { --bg: #0b141d; --card: #16222d; --blue: #00d4ff; --gold: #ffcc00; }
     body { background: var(--bg); color: white; font-family: 'Kanit', sans-serif; margin: 0; padding: 20px; min-height: 100vh; }
@@ -202,7 +238,7 @@
 </head>
 <body>
 
-    <<h2 id="data-section" style="text-align:center; margin-bottom:20px; padding-top: 20px;">
+    <h2 id="data-section" style="text-align:center; margin-bottom:20px; padding-top: 20px;">
     <i class="fas fa-school"></i> พุทธชินราช Smart Dashboard
 </h2>
 
@@ -254,134 +290,160 @@
         </div>
     </div>
 
-<script type="module">
-    function updateClock() {
-    const now = new Date();
-    // แสดงเวลาแบบ ไทย 24 ชั่วโมง
-    const timeStr = now.toLocaleTimeString('th-TH', { hour12: false });
-    const clockElement = document.getElementById('live-clock');
-    if (clockElement) {
-        clockElement.innerText = timeStr;
-    }
-}
-// สั่งให้ทำงานทุกๆ 1 วินาที
-setInterval(updateClock, 1000);
-updateClock();
-    // ฟังก์ชันสำหรับกดปุ่มแล้วเลื่อนหน้าจอลงมา
-window.scrollToDashboard = function() {
-    const dashboard = document.getElementById('main-dashboard');
-    if (dashboard) {
-        dashboard.scrollIntoView({ behavior: 'smooth' });
-    }
-};
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-    import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
-
-    const firebaseConfig = { databaseURL: "https://my-project-f3f88-default-rtdb.asia-southeast1.firebasedatabase.app" };
-    const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
-
-    // --- 1. พิกัด รร.พุทธชินราชพิทยา (Center & Zoom เจาะจง) ---
-    // [16.8190, 100.2639] คือตำแหน่งกลางกลุ่มอาคารเรียน
-    const schoolCoord = [16.823174972634654, 100.26678352380702]; 
-    const map = L.map('map').setView(schoolCoord, 50); // ซูมระดับ 18 จะเห็นแค่ในรร.
-    
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '© OpenStreetMap'
-    }).addTo(map);
-
-    // วงกลม Heatmap (รัศมี 150 เมตรเพื่อให้คลุมพื้นที่โรงเรียนทั้งหมด)
-    let heatCircle = L.circle(schoolCoord, { 
-        radius: 80, 
-        fillOpacity: 0.6,
-        weight: 2
-    }).addTo(map);
-
-    let currentMode = 'pm';
-    let lastData = { pm: 0, t: 0, h: 0 };
-    let pmHistory = [];
-
-    // --- 2. ฟังก์ชันสลับ Heatmap ---
-    window.setMode = (m) => {
-        currentMode = m;
-        document.querySelectorAll('button').forEach(b => b.classList.remove('active'));
-        document.getElementById('b-'+m).classList.add('active');
-        refreshMap(); // เปลี่ยนสีทันทีที่กด
-    };
-
-    function refreshMap() {
-        let color = '#2ecc71'; // สีเขียว (ดี)
-        
-        if(currentMode === 'pm') {
-            if(lastData.pm > 50) color = '#e74c3c';      // แดง (อันตราย)
-            else if(lastData.pm > 37) color = '#f39c12'; // ส้ม (เริ่มแย่)
-            else color = '#2ecc71';                      // เขียว (ดี)
-        } 
-        else if(currentMode === 'temp') {
-            if(lastData.t > 37) color = '#c0392b';       // แดงเข้ม (ร้อนจัด)
-            else if(lastData.t > 32) color = '#e67e22';  // ส้ม (ร้อน)
-            else color = '#3498db';                      // ฟ้า (ปกติ/เย็น)
-        } 
-        else if(currentMode === 'hum') {
-            if(lastData.h > 80) color = '#2980b9';       // น้ำเงินเข้ม (ชื้นมาก)
-            else if(lastData.h > 60) color = '#1abc9c';  // เขียวอมฟ้า (กำลังดี)
-            else color = '#f1c40f';                      // เหลือง (แห้ง)
-        }
-        
-        heatCircle.setStyle({ color: color, fillColor: color });
-    }
-
-    // --- 3. กราฟ ---
+<script>
+    // 1. ฟังก์ชันสร้างโครงกราฟ
     function createChart(id, label, color) {
         return new Chart(document.getElementById(id), {
             type: 'line',
-            data: { labels: [], datasets: [{ label: label, data: [], borderColor: color, backgroundColor: color+'22', fill: true, tension: 0.4 }] },
-            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            data: { 
+                labels: [], 
+                datasets: [{ 
+                    label: label, 
+                    data: [], 
+                    borderColor: color, 
+                    backgroundColor: color + '22', 
+                    fill: true, 
+                    tension: 0.4 
+                }] 
+            },
+            options: { 
+                responsive: true, 
+                maintainAspectRatio: false, 
+                plugins: { legend: { display: false } } 
+            }
         });
     }
+
+    // 2. สั่งสร้างกราฟทั้ง 3 ตัว
     const cPm = createChart('chartPm', 'PM 2.5', '#ffcc00');
     const cTemp = createChart('chartTemp', 'Temp', '#ff4444');
     const cHum = createChart('chartHum', 'Humidity', '#00d4ff');
 
-    // --- 4. ดึงข้อมูล Real-time ---
-    onValue(ref(db, 'Node_01'), (snap) => {
-        const val = snap.val();
-        if(!val) return;
-        lastData = { pm: val.pm25||0, t: val.temp||0, h: val.humid||0 };
+    // --- 1. การตั้งค่าเริ่มต้น ---
+    // อย่าลืมนำ URL จาก Google Sheets (Web App) มาใส่ตรงนี้นะครับ
+    const SHEET_URL = "ใส่ลิงก์ของคุณที่นี่"; 
+    let lastData = { pm: 0, t: 0, h: 0 };
+    let pmHistory = [];
 
-        document.getElementById('p1-pm').innerText = lastData.pm;
-        document.getElementById('p1-t').innerText = lastData.t;
-        document.getElementById('p1-h').innerText = lastData.h;
+    // --- 2. ฟังก์ชันพื้นฐาน (นาฬิกา และ ปุ่มกด) ---
+    function updateClock() {
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString('th-TH', { hour12: false });
+        const clockElement = document.getElementById('live-clock');
+        if (clockElement) clockElement.innerText = timeStr;
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
 
-        refreshMap(); // อัปเดตสีแผนที่
+    window.scrollToDashboard = function() {
+        const dashboard = document.getElementById('main-dashboard');
+        if (dashboard) dashboard.scrollIntoView({ behavior: 'smooth' });
+    };
 
-        const time = new Date().toLocaleTimeString();
-        const charts = [ {c:cPm, v:lastData.pm}, {c:cTemp, v:lastData.t}, {c:cHum, v:lastData.h} ];
-        charts.forEach(item => {
-            if(item.c.data.labels.length > 10) { item.c.data.labels.shift(); item.c.data.datasets[0].data.shift(); }
-            item.c.data.labels.push(time);
-            item.c.data.datasets[0].data.push(item.v);
-            item.c.update();
-        });
+    // --- 3. แผนที่ (Leaflet) ---
+    const schoolCoord = [16.823174972634654, 100.26678352380702]; 
+    const map = L.map('map').setView(schoolCoord, 18); 
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
 
-        // ระบบคาดการณ์ & คำแนะนำ
-        pmHistory.push(lastData.pm);
-        if(pmHistory.length > 5) {
-            pmHistory.shift();
-            const diff = pmHistory[4] - pmHistory[0];
-            let advice = "อากาศดี ทำกิจกรรมได้ปกติ";
-            let colorAdvice = "#2ecc71";
-            if(lastData.pm > 50) { advice = "⚠️ ควรใส่หน้ากาก N95"; colorAdvice = "#e74c3c"; }
-            else if(lastData.pm > 37) { advice = "เริ่มมีผลต่อสุขภาพ เลี่ยงกิจกรรมหนัก"; colorAdvice = "#f39c12"; }
-            
-            document.getElementById('advice-msg').innerText = advice;
-            document.getElementById('advice-msg').style.color = colorAdvice;
-            document.getElementById('trend-msg').innerHTML = `แนวโน้ม: <b>${diff > 0 ? 'เพิ่มขึ้น' : 'ลดลง'}</b> (${Math.abs(diff).toFixed(1)} µg/m³)`;
+    let heatCircle = L.circle(schoolCoord, { radius: 80, fillOpacity: 0.6, weight: 2 }).addTo(map);
+
+    window.setMode = (m) => {
+        document.querySelectorAll('.map-btns button').forEach(b => b.classList.remove('active'));
+        if(document.getElementById('b-'+m)) document.getElementById('b-'+m).classList.add('active');
+        refreshMap(m);
+    };
+
+    function refreshMap(mode = 'pm') {
+        let color = '#2ecc71';
+        if(mode === 'pm') {
+            if(lastData.pm > 50) color = '#e74c3c';
+            else if(lastData.pm > 37) color = '#f39c12';
+        } else if(mode === 'temp') {
+            if(lastData.t > 37) color = '#c0392b';
+            else if(lastData.t > 32) color = '#e67e22';
+            else color = '#3498db';
         }
-    });
+        heatCircle.setStyle({ color: color, fillColor: color });
+    }
+
+    // --- 4. ดึงข้อมูลและอัปเดตกราฟ (แก้ไขใหม่) ---
+    async function fetchData() {
+        if (!SHEET_URL || SHEET_URL.includes("ใส่ลิงก์")) return;
+        try {
+            const res = await fetch(SHEET_URL);
+            const data = await res.json();
+            
+            lastData = { 
+                pm: data.pm25 || 0, 
+                t: data.temp || 0, 
+                h: data.humid || 0 
+            };
+
+            // อัปเดตตัวเลขใน Dashboard
+            document.getElementById('p1-pm').innerText = lastData.pm;
+            document.getElementById('p1-t').innerText = lastData.t;
+            document.getElementById('p1-h').innerText = lastData.h;
+
+            // อัปเดตตัวเลขหน้าแรก (หน้า Welcome)
+            if(document.getElementById('big-temp')) {
+                document.getElementById('big-temp').innerText = lastData.t + "°C";
+            }
+
+            // --- ส่วนที่อัปเดตกราฟ (สำคัญมาก) ---
+            const time = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+            const chartDataList = [ 
+                { chartObj: cPm, value: lastData.pm }, 
+                { chartObj: cTemp, value: lastData.t }, 
+                { chartObj: cHum, value: lastData.h } 
+            ];
+
+            chartDataList.forEach(item => {
+                if(item.chartObj.data.labels.length > 10) { 
+                    item.chartObj.data.labels.shift(); 
+                    item.chartObj.data.datasets[0].data.shift(); 
+                }
+                item.chartObj.data.labels.push(time);
+                item.chartObj.data.datasets[0].data.push(item.value);
+                item.chartObj.update(); // สั่งให้กราฟวาดเส้นใหม่
+            });
+
+            refreshMap();
+            updateAdvice();
+        } catch (e) { 
+            console.error("Error fetching data:", e); 
+        }
+    }
+
+    function updateAdvice() {
+        pmHistory.push(lastData.pm);
+        if(pmHistory.length > 5) pmHistory.shift();
+        const diff = pmHistory.length > 1 ? pmHistory[pmHistory.length-1] - pmHistory[0] : 0;
+        
+        let advice = "อากาศดี ทำกิจกรรมได้ปกติ";
+        let color = "#2ecc71";
+        if(lastData.pm > 50) { 
+            advice = "⚠️ ควรใส่หน้ากาก N95"; 
+            color = "#e74c3c"; 
+        } else if(lastData.pm > 37) { 
+            advice = "เริ่มมีผลต่อสุขภาพ เลี่ยงกิจกรรมหนัก"; 
+            color = "#f39c12"; 
+        }
+        
+        const adviceElement = document.getElementById('advice-msg');
+        if(adviceElement) {
+            adviceElement.innerText = advice;
+            adviceElement.style.color = color;
+        }
+        
+        const trendElement = document.getElementById('trend-msg');
+        if(trendElement) {
+            trendElement.innerHTML = `แนวโน้ม: <b>${diff > 0 ? 'เพิ่มขึ้น' : 'ลดลง'}</b> (${Math.abs(diff).toFixed(1)} µg/m³)`;
+        }
+    }
+
+    setInterval(fetchData, 10000); // ดึงข้อมูลทุก 10 วินาที
+    fetchData();
 </script>
-</body>
 </html>
 <div class="footer">
         <p> Phuttha School Smart Environmental Station</p>
