@@ -6,7 +6,7 @@
     </div>
     <div class="top-right" id="live-clock">00:00:00</div>
 </div>
-    <<div class="welcome-screen">
+    <div class="welcome-screen">
     <div class="top-bar">
         <div class="top-left">
         </div>
@@ -49,6 +49,10 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <style>
+        .chart-item canvas{
+width:100% !important;
+height:100% !important;
+}
         .top-bar {
     position: absolute;
     top: 0;
@@ -122,7 +126,14 @@
     h2 { text-align: center; margin-bottom: 30px; letter-spacing: 1px; color: var(--blue); }
 
     .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin-bottom: 30px; }
-    .card { background: var(--card); border: 1px solid #243b4d; border-radius: 15px; padding: 20px; transition: 0.3s; }
+   .card { 
+background: var(--card); 
+border: 1px solid #243b4d; 
+border-radius: 15px; 
+padding: 20px; 
+transition: 0.3s; 
+overflow:hidden;
+}
     .card:hover { border-color: var(--blue); transform: translateY(-5px); }
 
     /* ปรับแผนที่ให้สูงขึ้น (จากเดิม 380px เป็น 500px) */
@@ -244,17 +255,41 @@
 
     <div class="grid-4">
         <div class="card">
-            <h3 style="font-size: 1.1em; margin:0;">📍 จุดที่ 1 (โรงอาหาร)</h3>
+            <h3 style="font-size: 1.5em; margin:0;">📍 จุดที่ 1 (โรงอาหาร)</h3>
             <div class="main-val" id="p1-pm">0</div>
-            <div style="font-size:0.8em; margin-bottom:10px;">PM 2.5 (µg/m³)</div>
+            <div style="font-size:1.5em; margin-bottom:10px;">PM 2.5 (µg/m³)</div>
             <div class="sub-val">
                 <span>🌡️ <span id="p1-t">0</span>°C</span>
                 <span>💧 <span id="p1-h">0</span>%</span>
             </div>
         </div>
-        <div class="card"><h3>📍 จุดที่ 2</h3><div class="main-val">-</div><p>รอการเชื่อมต่อ</p></div>
-        <div class="card"><h3>📍 จุดที่ 3</h3><div class="main-val">-</div><p>รอการเชื่อมต่อ</p></div>
-        <div class="card"><h3>📍 จุดที่ 4</h3><div class="main-val">-</div><p>รอการเชื่อมต่อ</p></div>
+        <div class="card">
+            <h3 style="font-size: 1.5em; margin:0;">📍 จุดที่ 2 (หน้าประตู)</h3>
+            <div class="main-val" id="p2-pm">0</div>
+            <div style="font-size:1.5em; margin-bottom:10px;">PM 2.5 (µg/m³)</div>
+            <div class="sub-val">
+                <span>🌡️ <span id="p2-t">0</span>°C</span>
+                <span>💧 <span id="p2-h">0</span>%</span>
+            </div>
+        </div>
+        <div class="card">
+            <h3 style="font-size: 1.5em; margin:0;">📍 จุดที่ 3 (โดมกีฬา)</h3>
+            <div class="main-val" id="p3-pm">0</div>
+            <div style="font-size:1.5em; margin-bottom:10px;">PM 2.5 (µg/m³)</div>
+            <div class="sub-val">
+                <span>🌡️ <span id="p3-t">0</span>°C</span>
+                <span>💧 <span id="p3-h">0</span>%</span>
+            </div>
+        </div>
+        <div class="card">
+            <h3 style="font-size: 1.5em; margin:0;">📍 จุดที่ 4 (อาคารเรียน)</h3>
+            <div class="main-val" id="p4-pm">0</div>
+            <div style="font-size:1.5em; margin-bottom:10px;">PM 2.5 (µg/m³)</div>
+            <div class="sub-val">
+                <span>🌡️ <span id="p4-t">0</span>°C</span>
+                <span>💧 <span id="p4-h">0</span>%</span>
+            </div>
+        </div>
     </div>
 
     <div class="info-grid">
@@ -321,7 +356,7 @@
 
     // --- 1. การตั้งค่าเริ่มต้น ---
     // อย่าลืมนำ URL จาก Google Sheets (Web App) มาใส่ตรงนี้นะครับ
-    const SHEET_URL = "ใส่ลิงก์ของคุณที่นี่"; 
+    const SHEET_URL = "https://script.google.com/macros/s/AKfycbxrVHbXQYYciyxuCXy6ONFQf-emTVyZgFjdd4meLN3186EAnElpRMpSxeycAqK45zB_Nw/exec"; 
     let lastData = { pm: 0, t: 0, h: 0 };
     let pmHistory = [];
 
@@ -340,56 +375,160 @@
         if (dashboard) dashboard.scrollIntoView({ behavior: 'smooth' });
     };
 
-    // --- 3. แผนที่ (Leaflet) ---
-    const schoolCoord = [16.823174972634654, 100.26678352380702]; 
-    const map = L.map('map').setView(schoolCoord, 18); 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+    const schoolCoord = [16.823174972634654, 100.26678352380702];
 
-    let heatCircle = L.circle(schoolCoord, { radius: 80, fillOpacity: 0.6, weight: 2 }).addTo(map);
+const map = L.map('map').setView(schoolCoord, 18);
 
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+maxZoom: 19
+}).addTo(map);
+
+// -------------------
+// วงใหญ่ (พื้นที่โรงเรียน)
+// -------------------
+
+// -------------------
+// จุดเซนเซอร์ 4 จุด
+// -------------------
+
+const sensors = [
+{
+name:"โรงอาหาร",
+coord:[16.82352749332843, 100.26688778608418]
+},
+{
+name:"หน้าประตูโรงเรียน",
+coord:[16.822930360587453, 100.26627898280923]
+},
+{
+name:"โดมกีฬา",
+coord:[16.823177390742025, 100.26665214350442]
+},
+{
+name:"อาคารเรียน",
+coord:[16.82277653538864, 100.26699515215952]
+}
+];
+
+let circles=[];
+
+sensors.forEach(sensor=>{
+
+let c = L.circle(sensor.coord,{
+radius:20,
+color:"#2ecc71",
+fillColor:"#2ecc71",
+fillOpacity:0.7,
+weight:2
+}).addTo(map);
+
+c.bindPopup(sensor.name);
+
+circles.push(c);
+
+});
+
+    let heatCircle = L.circle(schoolCoord, {
+radius: 80,
+color: "#ffffff",
+fillColor: "#ffffff",
+fillOpacity: 0.15,
+weight: 2
+}).addTo(map);
     window.setMode = (m) => {
         document.querySelectorAll('.map-btns button').forEach(b => b.classList.remove('active'));
         if(document.getElementById('b-'+m)) document.getElementById('b-'+m).classList.add('active');
         refreshMap(m);
     };
 
-    function refreshMap(mode = 'pm') {
-        let color = '#2ecc71';
-        if(mode === 'pm') {
-            if(lastData.pm > 50) color = '#e74c3c';
-            else if(lastData.pm > 37) color = '#f39c12';
-        } else if(mode === 'temp') {
-            if(lastData.t > 37) color = '#c0392b';
-            else if(lastData.t > 32) color = '#e67e22';
-            else color = '#3498db';
-        }
-        heatCircle.setStyle({ color: color, fillColor: color });
-    }
+   function refreshMap(mode='pm'){
 
-    // --- 4. ดึงข้อมูลและอัปเดตกราฟ (แก้ไขใหม่) ---
+circles.forEach(c=>{
+
+let color="#2ecc71";
+
+if(mode==="pm"){
+
+if(lastData.pm>50) color="#e74c3c";
+else if(lastData.pm>37) color="#e67e22";
+else if(lastData.pm>25) color="#f1c40f";
+else color="#2ecc71";
+
+}
+
+else if(mode==="temp"){
+
+if(lastData.t>36) color="#c0392b";
+else if(lastData.t>32) color="#f39c12";
+else if(lastData.t>28) color="#2ecc71";
+else color="#3498db";
+
+}
+
+else if(mode==="hum"){
+
+if(lastData.h>80) color="#8e44ad";
+else if(lastData.h>60) color="#2980b9";
+else if(lastData.h>40) color="#27ae60";
+else color="#d35400";
+
+}
+
+c.setStyle({
+color:color,
+fillColor:color
+});
+
+});
+
+}
+
+// --- 4. ดึงข้อมูลและอัปเดตกราฟ (แก้ไขใหม่ให้รองรับ 4 จุด) ---
     async function fetchData() {
         if (!SHEET_URL || SHEET_URL.includes("ใส่ลิงก์")) return;
         try {
             const res = await fetch(SHEET_URL);
             const data = await res.json();
             
+            // เก็บข้อมูลจุดที่ 1 ไว้คำนวณกราฟและ AI เหมือนเดิม
             lastData = { 
                 pm: data.pm25 || 0, 
                 t: data.temp || 0, 
                 h: data.humid || 0 
             };
 
-            // อัปเดตตัวเลขใน Dashboard
-            document.getElementById('p1-pm').innerText = lastData.pm;
-            document.getElementById('p1-t').innerText = lastData.t;
-            document.getElementById('p1-h').innerText = lastData.h;
-
-            // อัปเดตตัวเลขหน้าแรก (หน้า Welcome)
-            if(document.getElementById('big-temp')) {
-                document.getElementById('big-temp').innerText = lastData.t + "°C";
+            // --- อัปเดตตัวเลขใน Dashboard ให้ครบทุกจุด ---
+            // จุดที่ 1
+            document.getElementById('p1-pm').innerText = data.pm25 || 0;
+            document.getElementById('p1-t').innerText = data.temp || 0;
+            document.getElementById('p1-h').innerText = data.humid || 0;
+            
+            // จุดที่ 2
+            if(document.getElementById('p2-pm')) {
+                document.getElementById('p2-pm').innerText = data.pm25_2 || 0;
+                document.getElementById('p2-t').innerText = data.temp_2 || 0;
+                document.getElementById('p2-h').innerText = data.humid_2 || 0;
+            }
+            
+            // จุดที่ 3
+            if(document.getElementById('p3-pm')) {
+                document.getElementById('p3-pm').innerText = data.pm25_3 || 0;
+                document.getElementById('p3-t').innerText = data.temp_3 || 0;
+                document.getElementById('p3-h').innerText = data.humid_3 || 0;
+            }
+            
+            // จุดที่ 4
+            if(document.getElementById('p4-pm')) {
+                document.getElementById('p4-pm').innerText = data.pm25_4 || 0;
+                document.getElementById('p4-t').innerText = data.temp_4 || 0;
+                document.getElementById('p4-h').innerText = data.humid_4 || 0;
             }
 
-            // --- ส่วนที่อัปเดตกราฟ (สำคัญมาก) ---
+            // อัปเดตตัวเลขหน้าแรก (Welcome Screen)
+            const bigTemp = document.getElementById('big-temp');
+            if(bigTemp) bigTemp.innerText = (data.temp || 0) + "°C";
+
+            // --- อัปเดตกราฟ (ใช้ค่าจุดที่ 1) ---
             const time = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
             const chartDataList = [ 
                 { chartObj: cPm, value: lastData.pm }, 
@@ -404,40 +543,13 @@
                 }
                 item.chartObj.data.labels.push(time);
                 item.chartObj.data.datasets[0].data.push(item.value);
-                item.chartObj.update(); // สั่งให้กราฟวาดเส้นใหม่
+                item.chartObj.update();
             });
 
-            refreshMap();
+            refreshMap(); // เรียกใช้ refreshMap เดิมที่คุณมี
             updateAdvice();
         } catch (e) { 
             console.error("Error fetching data:", e); 
-        }
-    }
-
-    function updateAdvice() {
-        pmHistory.push(lastData.pm);
-        if(pmHistory.length > 5) pmHistory.shift();
-        const diff = pmHistory.length > 1 ? pmHistory[pmHistory.length-1] - pmHistory[0] : 0;
-        
-        let advice = "อากาศดี ทำกิจกรรมได้ปกติ";
-        let color = "#2ecc71";
-        if(lastData.pm > 50) { 
-            advice = "⚠️ ควรใส่หน้ากาก N95"; 
-            color = "#e74c3c"; 
-        } else if(lastData.pm > 37) { 
-            advice = "เริ่มมีผลต่อสุขภาพ เลี่ยงกิจกรรมหนัก"; 
-            color = "#f39c12"; 
-        }
-        
-        const adviceElement = document.getElementById('advice-msg');
-        if(adviceElement) {
-            adviceElement.innerText = advice;
-            adviceElement.style.color = color;
-        }
-        
-        const trendElement = document.getElementById('trend-msg');
-        if(trendElement) {
-            trendElement.innerHTML = `แนวโน้ม: <b>${diff > 0 ? 'เพิ่มขึ้น' : 'ลดลง'}</b> (${Math.abs(diff).toFixed(1)} µg/m³)`;
         }
     }
 
